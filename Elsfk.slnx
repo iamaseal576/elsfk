@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Elsfk.ConsoleApp/Elsfk.ConsoleApp.csproj" />
+    <Project Path="src/Elsfk.Core/Elsfk.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Elsfk.Core.Tests/Elsfk.Core.Tests.csproj" />
+  </Folder>
+</Solution>
