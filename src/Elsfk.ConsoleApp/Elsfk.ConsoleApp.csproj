@@ -9,6 +9,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Elsfk.Core\Elsfk.Core.csproj" />
+    <ProjectReference Include="..\Elsfk.Data\Elsfk.Data.csproj" />
   </ItemGroup>
 
 </Project>
