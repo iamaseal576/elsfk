@@ -8,6 +8,8 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Elsfk.Core.Tests" />
+    <InternalsVisibleTo Include="Elsfk.Data" />
+    <InternalsVisibleTo Include="Elsfk.Data.Tests" />
   </ItemGroup>
 
 </Project>
