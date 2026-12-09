@@ -1,20 +1,31 @@
-# 构建产物
+# 构建输出
 bin/
 obj/
+publish/
 
-# Visual Studio / Rider / VS Code
+# 运行期数据（成绩库、最高分、损坏备份）
+*.db
+*.db-wal
+*.db-shm
+highscore.xml
+*.corrupt-*
+*.tmp
+.write-probe-*
+
+# 测试与工具临时文件
+test-data/
+TestResults/
+*.trx
+*.coverage
+*.coveragexml
+*.log
+
+# IDE
 .vs/
 .idea/
 *.user
 *.suo
 
-# 测试与覆盖率
-TestResults/
-*.coverage
-
-# 运行时生成的本地数据
-highscore.xml
-
-# 本地调试日志
-debug.log
-
+# 系统
+.DS_Store
+Thumbs.db

@@ -1,0 +1,6 @@
+<Project>
+  <PropertyGroup>
+    <!-- 课程工程不需要还原时的漏洞审计；离线环境也不应因此产生 NU1900 噪音。 -->
+    <NuGetAudit>false</NuGetAudit>
+  </PropertyGroup>
+</Project>
