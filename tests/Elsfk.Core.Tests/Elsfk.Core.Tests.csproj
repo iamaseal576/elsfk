@@ -16,4 +16,8 @@
     <ProjectReference Include="..\..\src\Elsfk.Core\Elsfk.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\TestSupport\TestDirectory.cs" Link="TestSupport\TestDirectory.cs" />
+  </ItemGroup>
+
 </Project>
