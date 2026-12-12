@@ -12,4 +12,10 @@
     <ProjectReference Include="..\Elsfk.Data\Elsfk.Data.csproj" />
   </ItemGroup>
 
+  <!-- 可扩展架构：配置随程序一起发布，运行时从 AppContext.BaseDirectory/config 读取。
+       新增形状/计分规则/模式只需要改这些 JSON，不需要重新编译代码。 -->
+  <ItemGroup>
+    <None Update="config\**\*.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

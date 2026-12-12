@@ -1,0 +1,54 @@
+{
+  "version": 1,
+
+  "//": "示例扩展文件：把本文件放进 config/extensions/ 就会被自动加载，无需改代码、无需重新编译。",
+
+  "shapes": [
+    {
+      "id": 8,
+      "name": "P",
+      "boxSize": 3,
+      "color": "Cyan",
+      "cells": [[0, 0], [1, 0], [0, 1], [1, 1], [0, 2]]
+    },
+    {
+      "id": 9,
+      "name": "U",
+      "boxSize": 3,
+      "color": "Green",
+      "cells": [[0, 0], [2, 0], [0, 1], [1, 1], [2, 1]]
+    }
+  ],
+
+  "scoring": [
+    {
+      "id": "pentomino-extra",
+      "name": "五格奖励",
+      "type": "table",
+      "perLine": 120,
+      "table": { "1": 120, "2": 360, "3": 720, "4": 1200 }
+    }
+  ],
+
+  "levels": [
+    {
+      "id": "pentomino-speed",
+      "name": "五格加速",
+      "linesPerLevel": 8,
+      "baseIntervalMs": 700,
+      "intervalStepMs": 80,
+      "minIntervalMs": 90
+    }
+  ],
+
+  "modes": [
+    {
+      "id": "pentomino",
+      "name": "五格方块 12×16",
+      "description": "在经典棋盘上加入 P/U 五格方块：新增形状、计分、速度全部来自本文件",
+      "shapes": ["I", "O", "T", "S", "Z", "J", "L", "P", "U"],
+      "scoring": "pentomino-extra",
+      "levels": "pentomino-speed"
+    }
+  ]
+}

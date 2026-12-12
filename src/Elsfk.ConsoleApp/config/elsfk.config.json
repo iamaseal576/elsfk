@@ -1,0 +1,72 @@
+{
+  "version": 1,
+
+  "shapes": [
+    { "id": 1, "name": "I", "boxSize": 4, "color": "Cyan",       "cells": [[0, 1], [1, 1], [2, 1], [3, 1]] },
+    { "id": 2, "name": "O", "boxSize": 2, "color": "Yellow",     "cells": [[0, 0], [1, 0], [0, 1], [1, 1]] },
+    { "id": 3, "name": "T", "boxSize": 3, "color": "Magenta",    "cells": [[1, 0], [0, 1], [1, 1], [2, 1]] },
+    { "id": 4, "name": "S", "boxSize": 3, "color": "Green",      "cells": [[1, 0], [2, 0], [0, 1], [1, 1]] },
+    { "id": 5, "name": "Z", "boxSize": 3, "color": "Red",        "cells": [[0, 0], [1, 0], [1, 1], [2, 1]] },
+    { "id": 6, "name": "J", "boxSize": 3, "color": "Blue",       "cells": [[0, 0], [0, 1], [1, 1], [2, 1]] },
+    { "id": 7, "name": "L", "boxSize": 3, "color": "DarkYellow", "cells": [[2, 0], [0, 1], [1, 1], [2, 1]] }
+  ],
+
+  "scoring": [
+    { "id": "classic", "name": "经典 100×k", "type": "linear", "perLine": 100 },
+    {
+      "id": "tetris-bonus",
+      "name": "四行奖励",
+      "type": "table",
+      "perLine": 100,
+      "table": { "1": 100, "2": 300, "3": 500, "4": 800 }
+    }
+  ],
+
+  "levels": [
+    {
+      "id": "classic",
+      "name": "经典每 10 行升级",
+      "linesPerLevel": 10,
+      "baseIntervalMs": 800,
+      "intervalStepMs": 70,
+      "minIntervalMs": 60
+    },
+    {
+      "id": "casual",
+      "name": "休闲（升级慢）",
+      "linesPerLevel": 20,
+      "baseIntervalMs": 1000,
+      "intervalStepMs": 50,
+      "minIntervalMs": 200
+    }
+  ],
+
+  "modes": [
+    {
+      "id": "classic",
+      "name": "经典 12×16",
+      "description": "课程要求的标准玩法：12×16、7 种方块、一次消 k 行得 100×k 分",
+      "shapes": ["I", "O", "T", "S", "Z", "J", "L"],
+      "scoring": "classic",
+      "levels": "classic"
+    },
+    {
+      "id": "wide",
+      "name": "宽屏 16×18",
+      "description": "更宽的棋盘 + 更慢的升级曲线，用来演示“棋盘尺寸/速度可配置”",
+      "columns": 16,
+      "rows": 18,
+      "shapes": ["I", "O", "T", "S", "Z", "J", "L"],
+      "scoring": "classic",
+      "levels": "casual"
+    },
+    {
+      "id": "bonus",
+      "name": "四行奖励",
+      "description": "阶梯计分：一次消 4 行得 800 分（同样不改代码，只换计分规则）",
+      "shapes": ["I", "O", "T", "S", "Z", "J", "L"],
+      "scoring": "tetris-bonus",
+      "levels": "classic"
+    }
+  ]
+}
