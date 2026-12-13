@@ -1,19 +1,46 @@
 using System.Diagnostics;
 using Elsfk.ConsoleApp;
+using Elsfk.ConsoleApp.Composition;
 using Elsfk.Core;
+using Elsfk.Core.Extensibility;
 using Elsfk.Core.Scores;
-using Elsfk.Core.Storage;
-using Elsfk.Data;
 
 try { Console.OutputEncoding = System.Text.Encoding.UTF8; }
 catch (IOException) { }
 
-try { Console.Title = "俄罗斯方块 - SQLite 排行榜版"; }
+try { Console.Title = "俄罗斯方块 - 可扩展架构版"; }
 catch (Exception ex) when (ex is IOException or PlatformNotSupportedException) { }
 
 try { Console.CursorVisible = false; }
 catch (IOException) { }
 catch (PlatformNotSupportedException) { }
+
+var options = AppOptions.Parse(args);
+
+if (options.ShowHelp)
+{
+    PrintHelp();
+    return;
+}
+
+AppServices services;
+try
+{
+    services = AppComposition.Build(options, out var notices);
+    _ = notices;
+}
+catch (Exception ex)
+{
+    // 连服务组装都失败时也不能抛栈给用户：打印一行原因后退出。
+    Console.WriteLine("启动失败：" + ex.Message);
+    return;
+}
+
+if (options.ListModes)
+{
+    PrintModes(services);
+    return;
+}
 
 // 画面固定为 66 列 × 18 行左右，窗口过小时提示用户调整。
 try
@@ -26,20 +53,15 @@ try
 }
 catch (Exception ex) when (ex is IOException or PlatformNotSupportedException or ArgumentOutOfRangeException) { }
 
-string playerName = ReadPlayerName(args);
-var location = StoragePathResolver.Resolve(AppContext.BaseDirectory);
-var scoreService = CreateScoreService(location);
-var renderer = new ConsoleRenderer();
-
 try
 {
     while (true)
     {
-        var action = ShowStartScreen(renderer, scoreService, location);
+        var action = ShowStartScreen(services);
         if (action == StartAction.Exit)
             break;
 
-        if (Play(renderer, scoreService, location, playerName))
+        if (Play(services))
             break;
     }
 }
@@ -58,35 +80,21 @@ finally
     catch (PlatformNotSupportedException) { }
 }
 
-static ScoreService CreateScoreService(StorageLocation location)
-{
-    try
-    {
-        return new ScoreService(
-            new HighScoreStore(location.HighScorePath),
-            new SqliteScoreRepository(location.DatabasePath));
-    }
-    catch
-    {
-        // 极端情况下连仓储对象都无法构造：仍然保证游戏可玩，成绩留在内存里。
-        return new ScoreService(
-            new HighScoreStore(location.HighScorePath),
-            new InMemoryScoreRepository());
-    }
-}
-
-static StartAction ShowStartScreen(ConsoleRenderer renderer, ScoreService scores, StorageLocation location)
+static StartAction ShowStartScreen(AppServices services)
 {
     while (true)
     {
+        var scores = services.Scores;
         var top = scores.GetLeaderboard(5);
-        renderer.DrawStart(
+        services.Renderer.DrawStart(
             scores.HighScore,
             scores.GetTotalGames(),
             top,
             scores.StorageStatus,
-            location,
-            scores.StartupWarning);
+            services.Storage,
+            services.NoticeText,
+            services.Mode.Summary,
+            services.Configuration.Summary);
 
         var key = ReadKey();
         if (key is null or ConsoleKey.Escape)
@@ -95,18 +103,21 @@ static StartAction ShowStartScreen(ConsoleRenderer renderer, ScoreService scores
         if (key is ConsoleKey.Enter or ConsoleKey.Spacebar)
             return StartAction.Start;
 
-        // 其他按键（含 L）都视为刷新排行榜。
+        // M：在配置里定义的多个模式之间循环切换（只影响下一局）。
+        if (key == ConsoleKey.M)
+            services.SwitchMode();
+
+        // 其他按键（含 L）都视为刷新界面/排行榜。
     }
 }
 
 /// <summary>运行一局。返回 true 表示退出程序，false 表示重开一局。</summary>
-static bool Play(
-    ConsoleRenderer renderer,
-    ScoreService scores,
-    StorageLocation location,
-    string playerName)
+static bool Play(AppServices services)
 {
-    var game = new GameState();
+    var renderer = services.Renderer;
+    var scores = services.Scores;
+
+    var game = services.Sessions.Create();
     var stopwatch = Stopwatch.StartNew();
     long lastTick = Environment.TickCount64;
     string? warning = null;
@@ -178,7 +189,7 @@ static bool Play(
 
             var submission = scores.Submit(new GameRecord
             {
-                PlayerName = playerName,
+                PlayerName = services.PlayerName,
                 Score = game.Score,
                 Level = game.Level,
                 Lines = game.Lines,
@@ -221,26 +232,46 @@ static void ShowLeaderboard(ConsoleRenderer renderer, ScoreService scores)
     _ = ReadKey();
 }
 
-static string ReadPlayerName(string[] args)
+static void PrintModes(AppServices services)
 {
-    for (int i = 0; i < args.Length; i++)
+    Console.WriteLine("可用游戏模式（来自配置文件，新增模式只需改 JSON）：");
+    Console.WriteLine();
+
+    foreach (var mode in services.Configuration.Modes.Modes)
     {
-        if (args[i].StartsWith("--player=", StringComparison.OrdinalIgnoreCase))
-            return CleanName(args[i]["--player=".Length..]);
-        if ((args[i] is "--player" or "-p") && i + 1 < args.Length)
-            return CleanName(args[i + 1]);
+        string marker = string.Equals(mode.Id, services.Mode.Id, StringComparison.OrdinalIgnoreCase) ? " *" : "  ";
+        Console.WriteLine($"{marker} {mode.Id,-12} {mode.Summary}");
+        Console.WriteLine($"    {mode.Description}");
     }
 
-    string? fromEnvironment = Environment.GetEnvironmentVariable("ELSFK_PLAYER");
-    return CleanName(string.IsNullOrWhiteSpace(fromEnvironment) ? Environment.UserName : fromEnvironment);
-
-    static string CleanName(string? name)
+    Console.WriteLine();
+    Console.WriteLine("扩展配置: " + services.Configuration.Summary);
+    if (services.Configuration.Warnings.Count > 0)
     {
-        if (string.IsNullOrWhiteSpace(name))
-            return "Player";
-        name = name.Trim();
-        return name.Length <= 24 ? name : name[..24];
+        Console.WriteLine("配置警告:");
+        foreach (string warning in services.Configuration.Warnings)
+            Console.WriteLine("  [!] " + warning);
     }
+
+    Console.WriteLine();
+    Console.WriteLine("用法: Elsfk.ConsoleApp --mode <id> [--config <目录或文件>] [--player <名字>] [--seed <整数>]");
+}
+
+static void PrintHelp()
+{
+    Console.WriteLine("俄罗斯方块（C# / .NET 10）");
+    Console.WriteLine();
+    Console.WriteLine("用法: Elsfk.ConsoleApp [选项]");
+    Console.WriteLine();
+    Console.WriteLine("  --player, -p <名字>   玩家名（默认取系统用户名）");
+    Console.WriteLine("  --mode,   -m <id>     选择游戏模式（默认 classic）");
+    Console.WriteLine("  --config, -c <路径>   扩展配置文件或目录（默认 程序目录/config）");
+    Console.WriteLine("  --data,   --data-dir  数据目录（默认自动选择可写目录）");
+    Console.WriteLine("  --seed <整数>         固定随机种子，便于复现同一局");
+    Console.WriteLine("  --list-modes          列出配置里的全部模式后退出");
+    Console.WriteLine("  --help, -h            显示本帮助");
+    Console.WriteLine();
+    Console.WriteLine("也可以用环境变量指定：ELSFK_MODE、ELSFK_CONFIG_DIR、ELSFK_DATA_DIR、ELSFK_PLAYER。");
 }
 
 static ConsoleKey? ReadKey()
