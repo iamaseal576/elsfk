@@ -1,7 +1,8 @@
-# 俄罗斯方块（C# / .NET 10）
+﻿# 俄罗斯方块（C# / .NET 10）
 
 > 课程大作业工程。核心玩法沿用小组基础版；本次新增**可选扩展功能 5：SQLite 历史成绩数据层**
-> （多局成绩持久化、排行榜查询、数据库异常处理与自动降级）。
+> （多局成绩持久化、排行榜查询、数据库异常处理与自动降级），
+> 以及**可选扩展功能 4：可扩展架构**（接口 + 依赖注入 + JSON 配置，新增方块形状 / 计分规则 / 游戏模式不修改核心代码）。
 
 ## 0. 快速开始（不熟悉环境的同学看这里）
 
@@ -32,6 +33,20 @@
 - 程序目录不可写时，自动把数据目录切换到用户目录（`%LOCALAPPDATA%\Elsfk`），并尽量迁移旧的 `highscore.xml`。
 - 数据库结构带版本号（`PRAGMA user_version = 1`），遇到更高版本会明确拒绝并降级，而不是写坏数据。
 
+### 1.3 扩展功能 4：可扩展架构
+
+方块形状、计分规则、等级/速度曲线、棋盘尺寸、游戏模式全部抽象成接口，由 JSON 配置驱动：
+
+- 新增一种方块：往 `config` 的 `shapes` 里加一段 `cells` 坐标即可，旋转态自动生成。
+- 新增计分规则：`linear`（每行固定分）或 `table`（阶梯奖励），改 JSON 即可切换。
+- 新增游戏模式：`modes` 里写棋盘行列 + 方块列表 + 计分 + 速度，界面和逻辑不用改。
+- 通过 `--mode <id>` 或开始界面按 `M` 切换模式；`--list-modes` 可以列出配置里的全部模式。
+- 配置写错（缺失、损坏、越界、引用不存在的规则）只会降级并提示，不会崩溃。
+
+详细设计、JSON 字段说明与演示步骤见
+[功能四实现说明](docs/Feature4-Extensibility.md)，上手与提交步骤见
+[环境与 GitHub 手册](docs/Dev-Setup-and-GitHub-Guide.md)、[提交计划](docs/Feature4-Commit-Plan.md)。
+
 ## 2. 运行环境
 
 | 项目 | 要求 |
@@ -54,6 +69,11 @@ dotnet build Elsfk.sln -c Release
 
 # 3. 运行（--player 可省略，默认取系统用户名）
 dotnet run --project src/Elsfk.ConsoleApp -c Release -- --player 张三
+
+# 3.1 用配置里的其他模式运行（可扩展架构）
+dotnet run --project src/Elsfk.ConsoleApp -c Release -- --mode wide
+dotnet run --project src/Elsfk.ConsoleApp -c Release -- --mode pentomino
+dotnet run --project src/Elsfk.ConsoleApp -c Release -- --list-modes
 
 # 4. 运行全部单元测试
 dotnet test Elsfk.sln -c Release
@@ -114,6 +134,7 @@ dotnet publish src/Elsfk.ConsoleApp/Elsfk.ConsoleApp.csproj `
 | `空格` | 硬降到底并立即锁定 |
 | `P` | 暂停 / 继续 |
 | `L` | 查看排行榜（游戏中会先暂停；开始/结束界面直接查看） |
+| `M` | 在开始界面循环切换游戏模式（配置里定义的多个模式） |
 | `R` | 游戏结束后重新开始 |
 | `Esc` | 退出；开始界面退出 |
 
@@ -223,6 +244,13 @@ Elsfk.sln
 │  ├─ Elsfk.Core/                纯逻辑，无第三方依赖
 │  │  ├─ GameState.cs            棋盘、方块、碰撞、消行、计分、克隆
 │  │  ├─ Piece.cs / PieceProvider.cs
+│  │  ├─ Extensibility/          可扩展架构：接口 + JSON 配置 + 轻量 DI
+│  │  │  ├─ PieceShape.cs / ShapeGeometry.cs
+│  │  │  ├─ PieceCatalog.cs / IShapeSource.cs
+│  │  │  ├─ IScoringRule.cs / ILevelCurve.cs
+│  │  │  ├─ IGameMode.cs / GameSessionFactory.cs
+│  │  │  ├─ Configuration/       JSON 加载、合并、校验与降级
+│  │  │  └─ Composition/         ServiceContainer（构造注入/单例/循环检测）
 │  │  ├─ HighScoreStore.cs       XML 最高分（原子写、损坏隔离）
 │  │  ├─ Scores/                 成绩模型、仓储接口、内存仓储、降级装饰器、应用服务
 │  │  └─ Storage/                可写数据目录解析
@@ -232,9 +260,11 @@ Elsfk.sln
 │  │  └─ ScoreDatabaseSchema.cs
 │  └─ Elsfk.ConsoleApp/          Console 界面
 │     ├─ Program.cs              主循环、开始界面、结算、排行榜交互
-│     └─ ConsoleRenderer.cs      只读渲染，按显示宽度对齐
+│     ├─ ConsoleRenderer.cs      只读渲染，按显示宽度对齐
+│     ├─ Composition/            命令行参数、组合根（AppServices）
+│     └─ config/                 elsfk.config.json + extensions/*.json
 └─ tests/
-   ├─ Elsfk.Core.Tests/          逻辑、XML、降级、路径解析
+   ├─ Elsfk.Core.Tests/          逻辑、XML、降级、路径解析、可扩展架构
    └─ Elsfk.Data.Tests/          SQLite 持久化、排序、异常、并发、性能
 ```
 
@@ -255,7 +285,7 @@ Elsfk.sln
 
 ## 8. 单元测试
 
-共 **48** 个测试（Core 36 + Data 12），覆盖：
+共 **76** 个测试（Core 64 + Data 12），覆盖：
 
 - 碰撞、旋转、踢墙、软降、硬降、消行、计分、等级、暂停、游戏结束、状态克隆；
 - XML 正常读写、缺失、损坏隔离、负数钳制、被占用、目标为目录、原子写无残留；
@@ -266,7 +296,11 @@ Elsfk.sln
 - 异常：损坏库隔离重建、未来 schema 拒绝、busy 锁定后恢复、非法路径分类；
 - 并发：24 个并发写入全部落库；
 - 集成：`ScoreService + SQLite + XML` 跨“重启”持久化；
-- 性能：200 次插入、100 次排行榜查询的耗时与库大小断言。
+- 性能：200 次插入、100 次排行榜查询的耗时与库大小断言；
+- **可扩展架构（28 个）**：经典形状与原 `Piece` 表逐旋转态一致、自定义形状 4 个旋转态、
+  形状/编号/名字校验、经典计分与等级曲线逐值等价、配置分层合并与各类降级（坏 JSON/越界/未知引用/
+  尺寸钳制/重名/缺目录/注释与尾逗号）、自定义模式驱动尺寸与计分、自定义形状锁定消行、
+  克隆保留模式、N-bag 只出库内方块、模式循环切换、DI 容器单例解析/缺注册/循环依赖。
 
 运行：
 
@@ -278,7 +312,7 @@ dotnet test Elsfk.sln -c Release
 
 | 指标 | 数值 |
 | --- | --- |
-| 测试总数 | 48（全部通过） |
+| 测试总数 | 76（Core 64 + Data 12） |
 | 200 次 INSERT | 约 23–30 ms |
 | 100 次 Top10 查询 | 约 6–10 ms |
 | 200 条记录（checkpoint 后主库） | 约 40 KB（WAL 另计，通常会被自动回收） |
@@ -315,6 +349,23 @@ AI 编程助手辅助生成初版代码和测试。按照课程要求，完整�
 
 更多材料：
 
+- [功能四实现说明（可扩展架构，报告素材）](docs/Feature4-Extensibility.md)
+- [功能四提交计划（4 个时期 × 4 次 = 16 次提交）](docs/Feature4-Commit-Plan.md)
+- [环境安装 / VS / VS Code / GitHub 上手手册](docs/Dev-Setup-and-GitHub-Guide.md)
 - [功能五实现说明（报告素材）](docs/Feature5-Implementation.md)
 - [2–3 分钟演示视频脚本](docs/Demo-Script.md)
 - [Git 提交建议](docs/Git-Commit-Plan.md)
+
+## 12. 需求对应关系（功能 4：可扩展架构）
+
+| 要求 | 实现 |
+| --- | --- |
+| 通过接口扩展 | `IPieceCatalog` / `PieceShape` / `IScoringRule` / `ILevelCurve` / `IGameMode` / `IShapeSource` |
+| 通过依赖注入扩展 | `ServiceContainer`（构造注入 + 单例 + 循环依赖检测），组合根 `AppComposition` |
+| 通过配置文件扩展 | `config/elsfk.config.json` + `config/extensions/*.json` 分层合并 |
+| 新增方块形状 | `shapes` 里写 `id`/`name`/`boxSize`/`cells`/`color`，旋转态自动生成 |
+| 新增计分规则 | `scoring`：`linear`（`perLine`）或 `table`（按消行数查表） |
+| 新增游戏模式 | `modes`：`columns`/`rows`/`shapes`/`scoring`/`levels` |
+| 不修改核心代码 | 新增以上内容只改 JSON；`GameState` 只在引入扩展点那次提交里改过 |
+| 配置异常 | 缺失/损坏/越界/未知引用/重复编号均降级 + 警告，不崩溃 |
+| 与既有功能共存 | 经典模式参数与原实现逐值一致；原有 36 个 Core 测试全绿；XML 最高分、SQLite 排行榜、暂停、重开、克隆均保留 |
